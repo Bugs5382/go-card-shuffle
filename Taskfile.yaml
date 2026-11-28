@@ -23,6 +23,12 @@ tasks:
     desc: Run tests
     cmds:
       - go test -parallel {{.TESTPARALLELISM}} ./...
+  stats:
+    desc: Run the ModeGLI19 statistical battery at full size (1,000,000 shuffles, about a minute)
+    env:
+      GO_CARD_SHUFFLE_STATS: full
+    cmds:
+      - go test -run 'TestBatteryGLI19' -v -timeout 30m .
   test-cover:
     desc: Run tests with coverage reporting
     cmds:
