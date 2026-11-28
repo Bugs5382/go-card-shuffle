@@ -19,6 +19,7 @@ limitations under the License.
 */
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -36,8 +37,11 @@ const (
 	// ModeStandard draws from crypto/rand and shuffles with Fisher-Yates and
 	// rejection sampling.
 	ModeStandard Mode = iota + 1
-	// ModeGLI19 is reserved for a mode built to a published gaming-lab
-	// standard. It is not built yet: New returns ErrNotImplemented.
+	// ModeGLI19 is built to GLI-19 Chapter 3 (random number generators):
+	// an HMAC-DRBG reseeded from crypto/rand before every shuffle,
+	// unbiased scaling, self tests that stop the shuffler on failure, and a
+	// record per shuffle. It is built TO the standard and is NOT certified.
+	// See docs/modes.md.
 	ModeGLI19
 )
 
@@ -46,6 +50,8 @@ var (
 	// ErrUnknownMode means a mode value or name is not one of the known modes.
 	ErrUnknownMode = errors.New("shuffle: unknown mode")
 	// ErrNotImplemented means the mode is reserved and has no implementation.
+	// No mode returns it today; it is kept so callers that test for it keep
+	// compiling.
 	ErrNotImplemented = errors.New("shuffle: mode not implemented")
 	// ErrEntropy means the random source failed. The shuffle stops and the
 	// cards are left as they were; there is no fallback source.
@@ -77,14 +83,19 @@ func ModeFromString(s string) (Mode, error) {
 	}
 }
 
-// New returns a Shuffler for the mode. ModeGLI19 returns ErrNotImplemented
-// and an invalid mode returns ErrUnknownMode.
+// New returns a Shuffler for the mode. An invalid mode returns ErrUnknownMode.
+// ModeGLI19 runs its start-up self tests first and returns a *SelfTestError
+// (matching ErrSelfTest) if one fails.
 func New(m Mode) (Shuffler, error) {
 	switch m {
 	case ModeStandard:
 		return &standard{src: cryptoSource{}, name: "crypto/rand"}, nil
 	case ModeGLI19:
-		return nil, fmt.Errorf("%w: %s", ErrNotImplemented, m)
+		g, err := newGLI19(rand.Reader)
+		if err != nil {
+			return nil, err
+		}
+		return g, nil
 	default:
 		return nil, fmt.Errorf("%w: %d", ErrUnknownMode, int(m))
 	}

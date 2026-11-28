@@ -46,11 +46,29 @@ func ExampleShuffle() {
 	// Output: 4 standard crypto/rand
 }
 
-// A reserved mode is an error until it is built, never a silent fallback.
-func ExampleNew_reserved() {
-	_, err := shuffle.New(shuffle.ModeGLI19)
+// An unknown mode is an error, never a silent fallback.
+func ExampleNew_unknown() {
+	_, err := shuffle.New(shuffle.Mode(0))
 	fmt.Println(err)
-	// Output: shuffle: mode not implemented: gli19
+	// Output: shuffle: unknown mode: 0
+}
+
+// ModeGLI19 is chosen the same way. It is built to GLI-19 Chapter 3 and is
+// not certified; its records say so.
+func ExampleNew_gli19() {
+	s, err := shuffle.New(shuffle.ModeGLI19)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	cards := []string{"a", "b", "c", "d"}
+	rec, err := shuffle.Shuffle(s, cards)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println(len(cards), rec.Mode, rec.SelfTest)
+	// Output: 4 gli19 passed
 }
 
 // Tests replay a shuffle with the clearly named unsafe seeded shuffler.

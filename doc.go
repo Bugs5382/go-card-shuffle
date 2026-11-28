@@ -13,8 +13,10 @@
 // the same unbiased way. Burn and reshuffle rules stay with the game.
 //
 // A Mode picks the guarantees, and every Record names the mode that produced
-// it. Mode Standard is the only mode built so far; mode GLI19 is reserved and
-// returns ErrNotImplemented. The mode is one value, so a host flips it by
+// it. Mode Standard is the light mode. Mode GLI19 is built to GLI-19 Chapter 3
+// (an HMAC-DRBG reseeded from crypto/rand before every shuffle, self tests that
+// stop the shuffler, a record per shuffle) and is NOT certified; see
+// docs/modes.md. The mode is one value, so a host flips it by
 // changing one setting: New(mode), ModeFromString("standard") or NewFromEnv,
 // which reads GO_CARD_SHUFFLE_MODE. An unknown value is an error, never a
 // default.
