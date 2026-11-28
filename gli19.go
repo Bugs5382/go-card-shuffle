@@ -19,6 +19,7 @@ limitations under the License.
 */
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -73,6 +74,7 @@ type gli19 struct {
 	every    int
 	nextAt   time.Time
 	sinceRun int
+	lastTest time.Time // when the last self test run finished
 }
 
 // Self test schedule, labelled beyond GLI-19: tests run at start, then every
@@ -124,6 +126,7 @@ func (g *gli19) runSelfTests() error {
 	g.nextAt = g.now().Add(g.interval)
 	g.sinceRun = 0
 	if err == nil {
+		g.lastTest = g.now().UTC()
 		slog.Debug("gli19 self tests passed")
 	}
 	return err
@@ -177,11 +180,13 @@ func (g *gli19) Mode() Mode { return ModeGLI19 }
 // example ErrEntropy) it returns no ordering.
 func (g *gli19) Permutation(n int) ([]int, Record, error) {
 	rec := Record{
-		Mode:      ModeGLI19,
-		Algorithm: "fisher-yates-durstenfeld/rejection-sampling/hmac-drbg-sha256",
-		Source:    "crypto/rand+hmac-drbg-sha256",
-		Version:   Version,
-		Cards:     n,
+		Mode:          ModeGLI19,
+		Algorithm:     "fisher-yates-durstenfeld/rejection-sampling/hmac-drbg-sha256",
+		Source:        "crypto/rand+hmac-drbg-sha256",
+		Version:       GLI19Version,
+		AlgorithmHash: GLI19AlgorithmHash,
+		Cards:         n,
+		Notice:        GLI19Notice,
 	}
 	if n < 0 {
 		return nil, rec, errors.New("shuffle: negative card count")
@@ -208,6 +213,17 @@ func (g *gli19) Permutation(n int) ([]int, Record, error) {
 	}
 	draw := &gli19Draw{drbg: g.drbg, entropy: g.entropy}
 	defer draw.wipe()
+
+	// The record id is fresh entropy of its own: raw generator output is
+	// never written to a record.
+	id := make([]byte, 16)
+	if _, err := io.ReadFull(g.entropy, id); err != nil {
+		return nil, rec, g.failOrErr(fmt.Errorf("%w: %v", ErrEntropy, err))
+	}
+	rec.ID = hex.EncodeToString(id)
+	rec.Time = g.now().UTC()
+	rec.SelfTest = "passed"
+	rec.SelfTestTime = g.lastTest
 
 	perm := make([]int, n)
 	for i := range perm {
