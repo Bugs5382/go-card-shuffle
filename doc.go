@@ -3,23 +3,43 @@
 //
 // # Small interfaces
 //
-// A card game depends on two small interfaces and never on a concrete type:
+// A card game depends on a few small types and never on a concrete one:
 //
 //   - Shuffler returns a random ordering of n indexes and names its Mode.
+//     Shuffle applies one to any slice; Shoe and Round are built on or
+//     implement the same interface.
 //   - Source is the entropy a Shuffler draws from (crypto/rand in production,
-//     a fake in tests).
+//     a fake in tests). It has the shape of io.Reader.
+//   - Mode picks the guarantees: ModeStandard or ModeGLI19.
+//   - Record describes one shuffle (id, time, mode, version, hash) for the
+//     host's audit trail.
+//   - Shoe holds N decks shuffled together with a cut card drawn the same
+//     unbiased way. Burn and reshuffle rules stay with the game.
 //
-// Shoe builds on a Shuffler: N decks shuffled together and a cut card drawn
-// the same unbiased way. Burn and reshuffle rules stay with the game.
+// # Modes
 //
 // A Mode picks the guarantees, and every Record names the mode that produced
 // it. Mode Standard is the light mode. Mode GLI19 is built to GLI-19 Chapter 3
 // (an HMAC-DRBG reseeded from crypto/rand before every shuffle, self tests that
 // stop the shuffler, a record per shuffle) and is NOT certified; see
-// docs/modes.md. The mode is one value, so a host flips it by
-// changing one setting: New(mode), ModeFromString("standard") or NewFromEnv,
-// which reads GO_CARD_SHUFFLE_MODE. An unknown value is an error, never a
-// default.
+// docs/modes.md. The mode is one value, so a host flips it by changing one
+// setting: New(mode), ModeFromString("standard") or NewFromEnv, which reads
+// GO_CARD_SHUFFLE_MODE. An unknown value is an error, never a default.
+//
+// # Commit and reveal
+//
+// NewCommit draws a server seed and publishes its SHA-256 commitment before
+// the hand. Commit.Round returns a Shuffler driven by an HMAC-SHA256 stream
+// from that seed, an optional player seed and a nonce. After the hand,
+// Commit.Reveal publishes the seed and anyone checks the deck with
+// VerifyReveal. The specification is in commit.go and a command line verifier
+// is in examples/verify.
+//
+// # Documents
+//
+// docs/proof-notes.md shows why the shuffle is unbiased, docs/threat-model.md
+// lists what the package guarantees and what the host service must still do,
+// and docs/lab holds the documents for a lab.
 //
 // # For a lab or host
 //

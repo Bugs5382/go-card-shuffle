@@ -17,6 +17,8 @@ environment variable `GO_CARD_SHUFFLE_MODE`. There is no default. An unknown val
 | Start-up and scheduled self tests | `Verify()` on request | Known-answer tests and entropy health tests at start, hourly or every 10,000 shuffles, and on request; a failure stops the shuffler with a typed error (beyond GLI-19) |
 | Algorithm hash a lab can pin | `AlgorithmHash` | `GLI19AlgorithmHash`, checked by `VerifyGLI19()` |
 | Statistics in the test suite | Yes | Yes, the seven tests the standard names (see `docs/gli19-clauses.md`) |
+| Shoe with a cut card | `NewShoe`, same Shuffler | Same |
+| Commit and reveal | `NewCommit`, `VerifyReveal` (HMAC-SHA256 stream, 256-bit seed) | Not offered |
 | Cost per shuffle | Light | Higher (HMAC work, extra entropy reads, record id) |
 
 ## Honest limits
