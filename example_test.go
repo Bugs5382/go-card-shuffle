@@ -59,3 +59,30 @@ func ExampleNewUnsafeSeeded() {
 	fmt.Println(a.Deterministic, a.Source)
 	// Output: true UNSAFE-seeded
 }
+
+// A shoe of six decks with a cut card between 60 and 80 percent of the way
+// through. What the game does at the cut card is the game's rule.
+func ExampleNewShoe() {
+	s, err := shuffle.New(shuffle.ModeStandard)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	deck := make([]int, 52)
+	for i := range deck {
+		deck[i] = i
+	}
+	shoe, err := shuffle.NewShoe(s, deck, 6, shuffle.WithCutRange(0.6, 0.8))
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	for !shoe.CutReached() {
+		if _, err := shoe.Draw(); err != nil {
+			fmt.Println(err)
+			return
+		}
+	}
+	fmt.Println("cut card reached, cards left:", shoe.Remaining() > 0)
+	// Output: cut card reached, cards left: true
+}
