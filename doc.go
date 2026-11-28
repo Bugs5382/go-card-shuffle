@@ -9,6 +9,9 @@
 //   - Source is the entropy a Shuffler draws from (crypto/rand in production,
 //     a fake in tests).
 //
+// Shoe builds on a Shuffler: N decks shuffled together and a cut card drawn
+// the same unbiased way. Burn and reshuffle rules stay with the game.
+//
 // A Mode picks the guarantees, and every Record names the mode that produced
 // it. Mode Standard is the only mode built so far; mode GLI19 is reserved and
 // returns ErrNotImplemented. The mode is one value, so a host flips it by
