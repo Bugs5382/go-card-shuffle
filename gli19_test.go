@@ -143,9 +143,9 @@ func TestGLI19MixesFreshEntropyPerChunk(t *testing.T) {
 }
 
 func TestGLI19EntropyFailureGivesNoOutput(t *testing.T) {
-	// failAt counts reads: 0 is instantiate, 1 is the reseed, 2 is the first
-	// refresh inside the shuffle.
-	for _, at := range []int{1, 2, 4} {
+	// failAt counts reads: 0 is the start-up sample, 1 is instantiate, 2 is
+	// the reseed, 3 is the first refresh inside the shuffle.
+	for _, at := range []int{2, 3, 5} {
 		src := &countingEntropy{failAt: at}
 		g, err := newGLI19(src)
 		if err != nil {
@@ -156,9 +156,11 @@ func TestGLI19EntropyFailureGivesNoOutput(t *testing.T) {
 			t.Fatalf("failAt %d: perm=%v err=%v", at, perm, err)
 		}
 	}
-	src := &countingEntropy{failAt: 0}
-	if _, err := newGLI19(src); !errors.Is(err, ErrEntropy) {
-		t.Fatalf("instantiate failure: %v", err)
+	for _, at := range []int{0, 1} {
+		src := &countingEntropy{failAt: at}
+		if _, err := newGLI19(src); !errors.Is(err, ErrEntropy) {
+			t.Fatalf("failAt %d at start: %v", at, err)
+		}
 	}
 }
 
