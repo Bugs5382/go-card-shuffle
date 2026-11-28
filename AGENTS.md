@@ -11,7 +11,7 @@ A Go library only: no Node.js, no npm, no WebAssembly. Rules to keep when changi
 
 ## Using go-card-shuffle
 
-Consumers create a shuffler with `shuffle.New(mode)`, `shuffle.ModeFromString` or `shuffle.NewFromEnv` and shuffle a slice of any type. Mode `standard` works; mode `gli19` is reserved and returns `ErrNotImplemented`. An unknown mode is an error, never a silent default.
+Consumers create a shuffler with `shuffle.New(mode)`, `shuffle.ModeFromString` or `shuffle.NewFromEnv` and shuffle a slice of any type. Modes `standard` and `gli19` both work; `gli19` is built to GLI-19 Chapter 3, is not certified, and refuses to run (typed `SelfTestError`) when a self test fails. An unknown mode is an error, never a silent default.
 
 ## Layout
 

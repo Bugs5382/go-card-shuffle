@@ -20,6 +20,7 @@ limitations under the License.
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	shuffle "github.com/Bugs5382/go-card-shuffle"
@@ -64,8 +65,12 @@ func TestNewModes(t *testing.T) {
 	if err != nil || s == nil || s.Mode() != shuffle.ModeStandard {
 		t.Fatalf("New(standard) = %v, %v", s, err)
 	}
-	if s, err := shuffle.New(shuffle.ModeGLI19); !errors.Is(err, shuffle.ErrNotImplemented) || s != nil {
-		t.Fatalf("New(gli19) = %v, %v; want ErrNotImplemented", s, err)
+	g, err := shuffle.New(shuffle.ModeGLI19)
+	if err != nil || g == nil || g.Mode() != shuffle.ModeGLI19 {
+		t.Fatalf("New(gli19) = %v, %v", g, err)
+	}
+	if _, ok := g.(shuffle.HealthChecker); !ok {
+		t.Fatal("the gli19 shuffler must offer HealthChecker")
 	}
 	for _, m := range []shuffle.Mode{0, 99} {
 		if s, err := shuffle.New(m); !errors.Is(err, shuffle.ErrUnknownMode) || s != nil {
@@ -82,8 +87,8 @@ func TestNewFromEnv(t *testing.T) {
 	}
 
 	t.Setenv(shuffle.EnvMode, "gli19")
-	if _, err := shuffle.NewFromEnv(); !errors.Is(err, shuffle.ErrNotImplemented) {
-		t.Fatalf("gli19: %v", err)
+	if g, err := shuffle.NewFromEnv(); err != nil || g.Mode() != shuffle.ModeGLI19 {
+		t.Fatalf("gli19: %v, %v", g, err)
 	}
 
 	t.Setenv(shuffle.EnvMode, "banana")
@@ -94,5 +99,32 @@ func TestNewFromEnv(t *testing.T) {
 	t.Setenv(shuffle.EnvMode, "")
 	if _, err := shuffle.NewFromEnv(); !errors.Is(err, shuffle.ErrUnknownMode) {
 		t.Fatalf("empty must be an error, never a default: %v", err)
+	}
+}
+
+// ModeGLI19 through New: a real shuffle, a full record, a passing Verify.
+func TestNewGLI19EndToEnd(t *testing.T) {
+	s, err := shuffle.New(shuffle.ModeGLI19)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cards := []int{1, 2, 3, 4, 5, 6, 7, 8}
+	rec, err := shuffle.Shuffle(s, cards)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Mode != shuffle.ModeGLI19 || rec.ID == "" || rec.AlgorithmHash != shuffle.GLI19AlgorithmHash ||
+		rec.SelfTest != "passed" || rec.Notice != shuffle.GLI19Notice || rec.Deterministic {
+		t.Fatalf("record %+v", rec)
+	}
+	if err := shuffle.VerifyGLI19(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.(shuffle.HealthChecker).Healthy(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := rec.JSON()
+	if err != nil || !strings.Contains(string(b), `"mode":"gli19"`) {
+		t.Fatalf("json %s %v", b, err)
 	}
 }
