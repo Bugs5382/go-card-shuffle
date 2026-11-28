@@ -22,7 +22,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"sync"
+	"time"
 )
 
 // This file is the ModeGLI19 shuffle path.
@@ -61,17 +63,111 @@ const (
 type gli19 struct {
 	mu      sync.Mutex
 	drbg    *hmacDRBG
-	entropy io.Reader
+	entropy io.Reader     // the entropy source seen through the health tests
+	health  *healthSource // the same source's health state
+	failed  error         // latched self test failure
+
+	// self test schedule (beyond GLI-19)
+	now      func() time.Time
+	interval time.Duration
+	every    int
+	nextAt   time.Time
+	sinceRun int
 }
+
+// Self test schedule, labelled beyond GLI-19: tests run at start, then every
+// hour or every 10,000 shuffles, whichever comes first.
+const (
+	gli19SelfTestInterval = time.Hour
+	gli19SelfTestShuffles = 10000
+)
 
 // newGLI19 builds the shuffler on entropy, which is crypto/rand in
 // production. It is called only by New and by tests.
+//
+// The start-up self tests run first. If one fails, the error is a
+// *SelfTestError and no shuffler is returned.
 func newGLI19(entropy io.Reader) (*gli19, error) {
-	d, err := newHMACDRBG(entropy)
-	if err != nil {
+	hs := &healthSource{src: entropy}
+	g := &gli19{
+		entropy:  hs,
+		health:   hs,
+		now:      time.Now,
+		interval: gli19SelfTestInterval,
+		every:    gli19SelfTestShuffles,
+	}
+	if err := g.runSelfTests(); err != nil {
+		slog.Error("gli19 start-up self test failed", "error", err)
 		return nil, err
 	}
-	return &gli19{drbg: d, entropy: entropy}, nil
+	d, err := newHMACDRBG(g.entropy)
+	if err != nil {
+		return nil, g.classify(err)
+	}
+	g.drbg = d
+	slog.Debug("gli19 shuffler started", "self_test_interval", g.interval, "self_test_shuffles", g.every)
+	return g, nil
+}
+
+// runSelfTests runs every self test and sets the next due time. The clock
+// read is for the schedule only; it is never part of seeding.
+func (g *gli19) runSelfTests() error {
+	err := drbgKAT(selfTestVectors)
+	if err == nil {
+		if verr := Verify(); verr != nil {
+			err = &SelfTestError{Test: "shuffle-kat", Err: verr}
+		}
+	}
+	if err == nil {
+		err = healthSample(g.entropy)
+	}
+	g.nextAt = g.now().Add(g.interval)
+	g.sinceRun = 0
+	if err == nil {
+		slog.Debug("gli19 self tests passed")
+	}
+	return err
+}
+
+// classify returns the latched health failure when the entropy health tests
+// caused err, and err itself otherwise. Wrapping with %v elsewhere drops the
+// type, so the health state is the source of truth.
+func (g *gli19) classify(err error) error {
+	if f := g.health.failure(); f != nil {
+		return f
+	}
+	return err
+}
+
+// fail latches a self test failure.
+func (g *gli19) fail(err error) error {
+	g.failed = err
+	slog.Error("gli19 disabled by a failed self test", "error", err)
+	return err
+}
+
+// Healthy returns the latched failure, or nil.
+func (g *gli19) Healthy() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.failed != nil {
+		return g.failed
+	}
+	return g.health.failure()
+}
+
+// SelfTest runs the self tests now. A failure latches and disables the
+// shuffler.
+func (g *gli19) SelfTest() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.failed != nil {
+		return g.failed
+	}
+	if err := g.runSelfTests(); err != nil {
+		return g.fail(err)
+	}
+	return nil
 }
 
 func (g *gli19) Mode() Mode { return ModeGLI19 }
@@ -93,9 +189,22 @@ func (g *gli19) Permutation(n int) ([]int, Record, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
+	if g.failed != nil {
+		return nil, rec, g.failed
+	}
+	// Scheduled self tests (beyond GLI-19).
+	g.sinceRun++
+	if g.sinceRun > g.every || !g.now().Before(g.nextAt) {
+		slog.Debug("gli19 scheduled self tests due")
+		if err := g.runSelfTests(); err != nil {
+			return nil, rec, g.fail(err)
+		}
+		g.sinceRun = 1
+	}
+
 	// Reseed before every shuffle; a failed read stops the shuffle.
 	if err := g.drbg.Reseed(nil); err != nil {
-		return nil, rec, err
+		return nil, rec, g.failOrErr(err)
 	}
 	draw := &gli19Draw{drbg: g.drbg, entropy: g.entropy}
 	defer draw.wipe()
@@ -107,11 +216,21 @@ func (g *gli19) Permutation(n int) ([]int, Record, error) {
 	for i := n - 1; i > 0; i-- {
 		j, err := uniform(draw, uint64(i)+1)
 		if err != nil {
-			return nil, rec, err
+			return nil, rec, g.failOrErr(err)
 		}
 		perm[i], perm[j] = perm[j], perm[i]
 	}
 	return perm, rec, nil
+}
+
+// failOrErr latches a health failure hidden inside err and returns it;
+// other errors pass through unchanged.
+func (g *gli19) failOrErr(err error) error {
+	if f := g.health.failure(); f != nil {
+		return g.fail(f)
+	}
+	slog.Warn("gli19 shuffle failed", "error", err)
+	return err
 }
 
 // gli19Draw hands out generator bytes for one shuffle. Every refill mixes
