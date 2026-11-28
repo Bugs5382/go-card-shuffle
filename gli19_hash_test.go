@@ -197,3 +197,25 @@ func TestRecordJSONGolden(t *testing.T) {
 		t.Fatalf("mode 1 record: %s", b1)
 	}
 }
+
+// The seeded test API must not exist in a release build: no non-test file may
+// define it.
+func TestReleaseBuildHasNoTestAPI(t *testing.T) {
+	files, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		n := f.Name()
+		if !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "func NewUnsafe") {
+			t.Errorf("%s defines a seeded test constructor outside a _test.go file", n)
+		}
+	}
+}
