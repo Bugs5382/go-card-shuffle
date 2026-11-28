@@ -16,6 +16,19 @@
 // which reads GO_CARD_SHUFFLE_MODE. An unknown value is an error, never a
 // default.
 //
+// # For a lab or host
+//
+// The critical path is one file, core.go. AlgorithmHash is its SHA-256 and a
+// test fails when the file and the constant disagree, so a reviewer can pin
+// the hash. Verify runs a known-answer self test that a host calls at start
+// up. Each shuffle returns a Record with a unique ID, the time, the mode, the
+// algorithm Version and the hash. The seeded shuffler used by this package's
+// tests lives in a _test.go file, so it is not in any release build.
+//
+// Reproducible build: the module has no dependencies, so
+// "go build -trimpath ./..." with the Go version in go.mod gives the same
+// bytes on every machine.
+//
 // The package is not a certified random number generator.
 package shuffle
 

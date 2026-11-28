@@ -28,10 +28,6 @@ import (
 // EnvMode is the environment variable NewFromEnv reads.
 const EnvMode = "GO_CARD_SHUFFLE_MODE"
 
-// Version names the shuffle algorithm revision. It is bumped whenever the
-// way a shuffle is computed changes, and it is written to every Record.
-const Version = "1"
-
 // Mode selects the guarantees a Shuffler gives. The mode is always explicit:
 // there is no default, and the zero value is invalid.
 type Mode int
