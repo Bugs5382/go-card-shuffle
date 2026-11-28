@@ -1,9 +1,22 @@
 // Package shuffle shuffles any list of cards with an unbiased, crypto/rand
 // driven Fisher-Yates (Durstenfeld) shuffle.
 //
-// The caller picks a mode once, with New, ModeFromString or NewFromEnv. Mode
-// Standard is the only mode built so far; mode GLI19 is reserved and returns
-// ErrNotImplemented. The package is not a certified random number generator.
+// # Small interfaces
+//
+// A card game depends on two small interfaces and never on a concrete type:
+//
+//   - Shuffler returns a random ordering of n indexes and names its Mode.
+//   - Source is the entropy a Shuffler draws from (crypto/rand in production,
+//     a fake in tests).
+//
+// A Mode picks the guarantees, and every Record names the mode that produced
+// it. Mode Standard is the only mode built so far; mode GLI19 is reserved and
+// returns ErrNotImplemented. The mode is one value, so a host flips it by
+// changing one setting: New(mode), ModeFromString("standard") or NewFromEnv,
+// which reads GO_CARD_SHUFFLE_MODE. An unknown value is an error, never a
+// default.
+//
+// The package is not a certified random number generator.
 package shuffle
 
 /*
