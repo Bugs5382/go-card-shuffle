@@ -51,6 +51,11 @@ type Record struct {
 	Source        string    // the entropy source
 	Cards         int       // number of cards shuffled
 	Deterministic bool      // true only in tests; never for New
+
+	// The next three are set by ModeGLI19 and empty in ModeStandard.
+	SelfTest     string    // result of the last self test run: "passed"
+	SelfTestTime time.Time // when that run finished, UTC
+	Notice       string    // the honest limits, see GLI19Notice
 }
 
 // Shuffle puts cards in a uniformly random order using the Shuffler.
