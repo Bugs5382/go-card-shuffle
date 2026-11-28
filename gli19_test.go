@@ -99,7 +99,8 @@ func TestGLI19ShuffleGeneric(t *testing.T) {
 	}
 }
 
-// Every shuffle starts with a reseed from fresh entropy (one 48 byte read).
+// Every shuffle starts with a reseed from fresh entropy (a 48 byte read),
+// then the record id (16 bytes).
 func TestGLI19ReseedsBeforeEveryShuffle(t *testing.T) {
 	src := &countingEntropy{failAt: -1}
 	g, err := newGLI19(src)
@@ -111,8 +112,8 @@ func TestGLI19ReseedsBeforeEveryShuffle(t *testing.T) {
 		if _, _, err := g.Permutation(1); err != nil {
 			t.Fatal(err)
 		}
-		if got := src.sizes[before:]; len(got) != 1 || got[0] != drbgReseedEntropy {
-			t.Fatalf("shuffle %d: want one %d byte read, got %v", i, drbgReseedEntropy, got)
+		if got := src.sizes[before:]; len(got) != 2 || got[0] != drbgReseedEntropy || got[1] != 16 {
+			t.Fatalf("shuffle %d: want a %d byte reseed then a 16 byte id, got %v", i, drbgReseedEntropy, got)
 		}
 	}
 }
@@ -135,7 +136,10 @@ func TestGLI19MixesFreshEntropyPerChunk(t *testing.T) {
 	if len(reads) < 10 {
 		t.Fatalf("only %d entropy reads for a 312 card shoe", len(reads))
 	}
-	for _, r := range reads[1:] {
+	if reads[1] != 16 {
+		t.Fatalf("record id read %d", reads[1])
+	}
+	for _, r := range reads[2:] {
 		if r != gli19Refresh {
 			t.Fatalf("refresh read of %d bytes", r)
 		}
