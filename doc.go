@@ -1,7 +1,10 @@
-// Package cardshuffle is Unbiased, crypto/rand card shuffler for any card type, with shoes and verifiable commit-and-reveal.
+// Package shuffle shuffles any list of cards with an unbiased, crypto/rand
+// driven Fisher-Yates (Durstenfeld) shuffle.
 //
-// Replace this scaffold with the package's real implementation.
-package cardshuffle
+// The caller picks a mode once, with New, ModeFromString or NewFromEnv. Mode
+// Standard is the only mode built so far; mode GLI19 is reserved and returns
+// ErrNotImplemented. The package is not a certified random number generator.
+package shuffle
 
 /*
 Apache License 2.0
