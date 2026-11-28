@@ -19,8 +19,8 @@ limitations under the License.
 */
 
 import (
-	"errors"
 	"slices"
+	"time"
 )
 
 // Source is the entropy a Shuffler draws from. crypto/rand is the production
@@ -42,49 +42,15 @@ type Shuffler interface {
 
 // Record describes one shuffle. A host keeps it as part of its audit trail.
 type Record struct {
-	Mode          Mode   // the mode that produced the shuffle
-	Algorithm     string // the shuffle and sampling method
-	Source        string // the entropy source
-	Version       string // algorithm revision, see Version
-	Cards         int    // number of cards shuffled
-	Deterministic bool   // true only for the test API; never for New
-}
-
-// standard is the ModeStandard Shuffler.
-type standard struct {
-	src           Source
-	name          string
-	deterministic bool
-}
-
-func (s *standard) Mode() Mode { return ModeStandard }
-
-// Permutation runs Fisher-Yates (Durstenfeld) over the identity ordering with
-// every index drawn by rejection sampling.
-func (s *standard) Permutation(n int) ([]int, Record, error) {
-	rec := Record{
-		Mode:          ModeStandard,
-		Algorithm:     "fisher-yates-durstenfeld/rejection-sampling",
-		Source:        s.name,
-		Version:       Version,
-		Cards:         n,
-		Deterministic: s.deterministic,
-	}
-	if n < 0 {
-		return nil, rec, errors.New("shuffle: negative card count")
-	}
-	perm := make([]int, n)
-	for i := range perm {
-		perm[i] = i
-	}
-	for i := n - 1; i > 0; i-- {
-		j, err := uniform(s.src, uint64(i)+1)
-		if err != nil {
-			return nil, rec, err
-		}
-		perm[i], perm[j] = perm[j], perm[i]
-	}
-	return perm, rec, nil
+	ID            string    // unique per shuffle: 128 random bits, hex
+	Time          time.Time // when the shuffle ran, UTC
+	Mode          Mode      // the mode that produced the shuffle
+	Algorithm     string    // the shuffle and sampling method
+	Version       string    // algorithm revision, see Version
+	AlgorithmHash string    // see AlgorithmHash
+	Source        string    // the entropy source
+	Cards         int       // number of cards shuffled
+	Deterministic bool      // true only in tests; never for New
 }
 
 // Shuffle puts cards in a uniformly random order using the Shuffler.
