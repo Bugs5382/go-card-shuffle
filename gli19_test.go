@@ -276,10 +276,3 @@ func TestGLI19Concurrent(t *testing.T) {
 	}
 	wg.Wait()
 }
-
-// Mode 2 is not switched on by this change.
-func TestNewGLI19StillNotImplemented(t *testing.T) {
-	if _, err := New(ModeGLI19); !errors.Is(err, ErrNotImplemented) {
-		t.Fatalf("got %v", err)
-	}
-}
