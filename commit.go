@@ -69,6 +69,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"sync"
 )
@@ -222,6 +223,9 @@ func permutationFrom(seed, player []byte, nonce uint64, call uint32, n int, sour
 	if n < 0 {
 		return nil, Record{}, errors.New("shuffle: negative card count")
 	}
+	if uint64(len(player)) > math.MaxUint32 {
+		return nil, Record{}, errors.New("shuffle: player seed too long")
+	}
 	s := &standard{src: newHMACStream(seed, player, nonce, call, uint64(n)), name: source}
 	p, rec, err := s.Permutation(n)
 	rec.Algorithm += "/hmac-sha256-stream"
@@ -239,7 +243,8 @@ type hmacStream struct {
 func newHMACStream(seed, player []byte, nonce uint64, call uint32, n uint64) *hmacStream {
 	p := make([]byte, 0, len(streamTag)+4+len(player)+8+4+8)
 	p = append(p, streamTag...)
-	p = binary.BigEndian.AppendUint32(p, uint32(len(player)))
+	// A player seed over 4 GiB is rejected by permutationFrom, so this fits.
+	p = binary.BigEndian.AppendUint32(p, uint32(len(player))) // #nosec G115 -- length checked to fit 32 bits
 	p = append(p, player...)
 	p = binary.BigEndian.AppendUint64(p, nonce)
 	p = binary.BigEndian.AppendUint32(p, call)
