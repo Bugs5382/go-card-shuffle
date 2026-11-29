@@ -2,7 +2,7 @@
 
 > 🧭 Unbiased card shuffler for any card type, with shoes and verifiable commit-and-reveal. Go standard library only.
 
-Status: pre-release. The API is built through the [v0.1.0 milestone](https://github.com/Bugs5382/go-card-shuffle/milestone/1). Nothing is tagged or published yet.
+Status: pre-release. The API is built through the [v1.0.0 milestone](https://github.com/Bugs5382/go-card-shuffle/milestone/1). Nothing is tagged or published yet.
 
 ## ✨ What it does
 
