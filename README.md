@@ -2,8 +2,6 @@
 
 > 🧭 Unbiased card shuffler for any card type, with shoes and verifiable commit-and-reveal. Go standard library only.
 
-Status: pre-release. The API is built through the [v1.0.0 milestone](https://github.com/Bugs5382/go-card-shuffle/milestone/1). Nothing is tagged or published yet.
-
 ## ✨ What it does
 
 - 🎲 **Real randomness only.** The production API draws from `crypto/rand`. A failed entropy read is an error, never a fallback. There is no seed in the production API.
